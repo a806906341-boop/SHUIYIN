@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>一键AI水印去除</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Microsoft YaHei"; margin: 24px; }
+      .card { max-width: 720px; margin: 0 auto; border: 1px solid #ddd; border-radius: 8px; padding: 16px; }
+      h1 { font-size: 20px; margin: 0 0 12px; }
+      label { display: block; font-weight: 600; margin-bottom: 6px; }
+      input[type=text] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; }
+      button { margin-top: 12px; padding: 10px 14px; border: none; border-radius: 6px; background: #0d6efd; color: #fff; cursor: pointer; }
+      button:disabled { opacity: 0.6; cursor: not-allowed; }
+      .hint { color: #555; font-size: 13px; margin-top: 6px; }
+      .result { margin-top: 16px; padding: 12px; background: #f8f9fa; border: 1px solid #eee; border-radius: 6px; }
+      .error { color: #b00020; }
+      ul { padding-left: 20px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>一键AI水印去除</h1>
+      <p class="hint">将文件夹路径粘贴到下面（示例：<code>d:\\图片\\待处理</code>），会按创建时间排序依次处理，输出到同级目录下的“<code>原文件夹名_AI去水印</code>”并重命名为 1, 2, 3 ...</p>
+
+      <label for="folder">文件夹路径</label>
+      <input id="folder" type="text" placeholder="例如：d:\\去AI水印\\示例图片" />
+      <button id="startBtn">开始处理</button>
+
+      <div id="result" class="result" style="display:none"></div>
+    </div>
+
+    <script>
+      const startBtn = document.getElementById('startBtn');
+      const folderInput = document.getElementById('folder');
+      const resultDiv = document.getElementById('result');
+
+      async function start() {
+        const folderPath = folderInput.value.trim();
+        if (!folderPath) {
+          showResult({ ok: false, error: '请先填写文件夹路径' });
+          return;
+        }
+        startBtn.disabled = true;
+        showResult('正在处理，请稍候...');
+        try {
+          const res = await fetch('/process', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ folder_path: folderPath })
+          });
+          const data = await res.json();
+          showResult(data);
+        } catch (e) {
+          showResult({ ok: false, error: String(e) });
+        } finally {
+          startBtn.disabled = false;
+        }
+      }
+
+      function showResult(data) {
+        resultDiv.style.display = 'block';
+        if (typeof data === 'string') {
+          resultDiv.innerHTML = data;
+          return;
+        }
+        if (!data.ok) {
+          resultDiv.innerHTML = `<div class="error">错误：${data.error || '未知错误'}</div>`;
+          return;
+        }
+        const errs = (data.errors || []).map(e => `<li>${e}</li>`).join('');
+        resultDiv.innerHTML = `
+          <div>输出文件夹：<code>${data.output_dir}</code></div>
+          <div>已处理图片数量：<b>${data.processed}</b></div>
+          ${errs ? `<div>处理警告/错误：</div><ul>${errs}</ul>` : ''}
+          <div class="hint">提示：处理完成后，可在资源管理器中打开上述输出文件夹查看结果。</div>
+        `;
+      }
+
+      startBtn.addEventListener('click', start);
+    </script>
+  </body>
+</html>
